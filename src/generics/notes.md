@@ -1,219 +1,251 @@
-## Generics
-- Generics let you **parameterize types**: you pass a data type as an argument, the same way you pass values to a method.
-- With generics you can define classes, interfaces and methods that work with any data type.
-- **Key benefit:** errors are caught at **compile time** instead of at runtime. A generic class or method lets you specify
-  which types it is allowed to work with. If you try to use an incompatible object, the compiler reports an error.
-  - Generic types must be reference types. You cannot replace a generic type with a primitive type such as int, double or char. For example, the below statement is wrong:
+# Generics
 
-    ```java
-        ArrayList<int> intList = new ArrayList<>();
-    ```
+## 1. Introduction
 
-**Example (compile-time type checking):**
+Generics let you **parameterize types**: you pass a type as an argument, the same way you pass a value to a method. With them you can write one class, interface or method that works with many types, and the compiler fills in the concrete type.
 
-    ```java
-    List rawList = new ArrayList();
-    rawList.add("hello");
-    Integer n = (Integer) rawList.get(0);   // compiles, but throws ClassCastException at runtime
-    
-    List<String> names = new ArrayList<>();
-    names.add("hello");
-    names.add(42);                          // compile error: int cannot be converted to String
-    String s = names.get(0);                // no cast needed
-    ```
-
-- **Bounded Generic Type:** A generic type specified as a subtype of another type.
-
-**Raw Types and Backward Compatibility:** 
-- A generic class or interface used without specifying a concrete type, called raw type, enables backward compatibility with earlier versions of java.
-- Raw type: A generic class used without a type parameter. Using raw types allows backward compatibility earlier versions of Java.
-- Raw types are unsafe
-
-**Example (raw type vs parameterized type):**
+**Why use generics**
+- **Errors are caught at compile time, not at runtime.** You state which types a class or method accepts, and the compiler rejects anything else.
+- **No casts.** The compiler knows the element type, so `get()` already returns the right type.
+- **Reusable code.** One `GenericStack<E>` works for Strings, Integers or any other type.
 
 ```java
-ArrayList<String> names = new ArrayList<>();   // parameterized type: only holds Strings
-ArrayList dates = new ArrayList();             // raw type: no type parameter given
+// Before generics (JDK 1.4): compiles, fails at runtime
+List rawList = new ArrayList();
+rawList.add("hello");
+Integer n = (Integer) rawList.get(0);   // ClassCastException
 
-dates.add(new Date());                         // compiles with an unchecked warning
-dates.add("not a date");                       // also compiles, nothing restricts the element type
-
-// Date date = dates.get(0);                   // compile error: get() returns Object on a raw type
-Date date = (Date) dates.get(0);               // a cast is needed, as it was before generics
+// With generics (JDK 1.5+): the error is caught by the compiler
+List<String> names = new ArrayList<>();
+names.add("hello");
+names.add(42);                          // compile error: int cannot be converted to String
+String s = names.get(0);                // no cast needed
 ```
 
-**Example (backward compatibility):**
-
-Generics were added in Java 5. Before that, `List` had no type parameter, and a lot of code was already written that way. When `List` became `List<E>`, Java still allowed plain `List` so that the old code would keep compiling. That plain `List` is a raw type.
-
-Imagine this class was written before Java 5, so it can only use plain `List`:
+**Type arguments must be reference types.** Use the wrapper class instead of a primitive. Autoboxing and unboxing do the conversion for you.
 
 ```java
+// ArrayList<int> list = new ArrayList<>();   // compile error
+ArrayList<Integer> list = new ArrayList<>();
+list.add(40);                                 // 40 is boxed to Integer
+int first = list.get(0);                      // unboxed back to int
+```
+
+See `Main.java`.
+
+## 2. Generic Classes and Interfaces
+
+Declare type parameters in angle brackets after the class or interface name. Inside the class, use them like any other type.
+
+```java
+public class GenericStack<E> {
+    private ArrayList<E> list = new ArrayList<>();
+
+    public void push(E o) { list.add(o); }
+    public E pop()        { return list.remove(list.size() - 1); }
+}
+
+GenericStack<String> cities = new GenericStack<>();
+cities.push("Nairobi");
+// cities.push(100);                          // compile error
+```
+
+- A class can have **several type parameters**, e.g. `Pair<K, V>`. They can be different types or the same type.
+- A type argument can itself be generic: `Pair<String, GenericStack<Integer>>`.
+- The **constructor** has no type parameter in its declaration: write `public GenericStack()`, not `public GenericStack<E>()`.
+- The **diamond** `<>` lets the compiler infer the type argument on the right-hand side: `new GenericStack<>()`.
+- A generic **interface** works the same way, e.g. `Comparable<T>`. `Comparable<Date>` only compares against a `Date`, so `compareTo("red")` is a compile error.
+- A class can extend or implement a generic type, and either fix the type (`class Name implements Comparable<Name>`) or pass its own parameter on (`class MyList<E> implements List<E>`).
+
+See `GenericStack.java` and `Pair.java`.
+
+## 3. Generic Methods
+
+A method can declare its own type parameters, placed **before the return type**. This works in non-generic classes and in static methods.
+
+```java
+public static <E> void print(E[] list) {
+    for (E item : list) {
+        System.out.print(item + " ");
+    }
+}
+
+print(new Integer[]{1, 2, 3});                    // E inferred as Integer
+GenericMethodDemo.<String>print(new String[]{"a"}); // E given explicitly
+```
+
+The compiler usually infers the type, so the explicit form `ClassName.<Type>method()` is rarely needed.
+
+**Bounded generic type:** a type parameter can be limited to a subtype of another type with `extends`. You can then call that type's methods on it.
+
+```java
+public static <E extends GeometricClass> boolean equalArea(E a, E b) {
+    return a.getArea() == b.getArea();            // getArea() is allowed because E is a GeometricClass
+}
+```
+
+- An unbounded `<E>` is the same as `<E extends Object>`.
+- `extends` is used for both classes and interfaces, e.g. `<T extends Comparable<T>>`.
+
+See `GenericMethodDemo.java`.
+
+## 4. Raw Types and Backward Compatibility
+
+A **raw type** is a generic class or interface used without a type argument, e.g. `ArrayList` instead of `ArrayList<String>`. It behaves as if the type argument were `Object`.
+
+```java
+ArrayList dates = new ArrayList();               // raw type
+dates.add(new Date());                           // unchecked warning
+dates.add("not a date");                         // also compiles: nothing restricts the type
+Date d = (Date) dates.get(0);                    // get() returns Object, so a cast is needed
+```
+
+**Why raw types exist:** generics arrived in Java 5. Old code used plain `List`, and raw types let that code keep compiling and keep working with new generic code.
+
+```java
+// Written before Java 5
 class OldLibrary {
-    static void printAll(List items) {         // takes a raw List
-        for (Object item : items) {
-            System.out.println(item);
-        }
-    }
-
-    static List getNames() {                   // returns a raw List
-        List names = new ArrayList();
-        names.add("Dickens");
-        return names;
-    }
+    static void printAll(List items) { for (Object o : items) System.out.println(o); }
+    static List getNames()           { List l = new ArrayList(); l.add("Dickens"); return l; }
 }
-```
 
-New code that uses generics can still call it, without anyone rewriting `OldLibrary`:
-
-```java
-// 1. Passing a generic list to old code: allowed, no warning
 List<String> cities = new ArrayList<>();
-cities.add("Nairobi");
-OldLibrary.printAll(cities);
-
-// 2. Storing a list from old code in a generic variable: compiles, with an unchecked warning
-List<String> names = OldLibrary.getNames();
+OldLibrary.printAll(cities);                     // OK, no warning
+List<String> names = OldLibrary.getNames();      // OK, unchecked warning
 ```
 
-The warning in case 2 is there because the compiler cannot confirm that the list from `getNames()` really contains only Strings. You are taking responsibility for that.
+The warning on the last line means the compiler cannot prove the list holds only Strings. You are responsible for that.
 
-**Example (why raw types are unsafe):**
+**Why raw types are unsafe**
 
-1. The compiler cannot stop incompatible arguments, so the error shows up at runtime.
+1. The compiler cannot reject bad arguments, so the error moves to runtime.
 
 ```java
-static Comparable max(Comparable a, Comparable b) {   // raw Comparable
-    return a.compareTo(b) > 0 ? a : b;
-}
+static Comparable max(Comparable a, Comparable b) { return a.compareTo(b) > 0 ? a : b; }
+max("Welcome", 23);                              // compiles, ClassCastException at runtime
 
-max("Welcome", 23);                            // compiles, but throws ClassCastException at runtime
+static <T extends Comparable<T>> T max(T a, T b) { return a.compareTo(b) > 0 ? a : b; }
+max("Welcome", 23);                              // compile error
 ```
 
-The generic version moves that error to compile time:
-
-```java
-static <T extends Comparable<T>> T max(T a, T b) {
-    return a.compareTo(b) > 0 ? a : b;
-}
-
-max("Welcome", 23);                            // compile error: String and Integer are not the same T
-```
-
-2. A raw reference can bypass the type checks of a generic object (**heap pollution**). The failure happens later, away from the line that caused it.
+2. A raw reference can put the wrong type into a generic object (**heap pollution**). The crash then happens on a different line from the bug.
 
 ```java
 List<String> strings = new ArrayList<>();
-List alias = strings;                          // raw reference to the same list
-
-alias.add(42);                                 // the Integer 42 goes into the list that strings also points to
-String s = strings.get(0);                     // throws ClassCastException: element 0 is an Integer, not a String
+List alias = strings;                            // same list, raw reference
+alias.add(42);                                   // the bug: an Integer goes in (warning only)
+String s = strings.get(0);                       // the crash: ClassCastException
 ```
 
-Step by step:
-- `strings` and `alias` are two variables pointing to the **same list**.
-- `alias` is raw, so the compiler allows `alias.add(42)` with only a warning. Nothing checks the type at runtime either, because generic type information is removed after compilation (**type erasure**). The list now holds an `Integer`.
-- The compiler trusts that a `List<String>` only holds Strings, so it quietly turns `strings.get(0)` into `(String) strings.get(0)`.
-- That hidden cast runs on an `Integer`, which cannot be cast to `String`, so the exception is thrown.
+The compiler inserts a hidden `(String)` cast on `strings.get(0)`. Because of type erasure (section 6), nothing stopped the `Integer` from going in, so that cast fails.
 
-The bug is on the `alias.add(42)` line, but the program crashes on the `strings.get(0)` line, which has no mistake in it.
+**Notes**
+- Raw `List` is not the same as `List<Object>`. A `List<String>` can be assigned to a raw `List`, but not to a `List<Object>`.
+- Compile with `javac -Xlint:unchecked` to see every unchecked warning.
+- Do not use raw types in new code.
 
-**Note:** A raw `List` is not the same as `List<Object>`. A `List<String>` can be assigned to a raw `List`, but not to a `List<Object>` (compile error). Use `javac -Xlint:unchecked` to see each unchecked warning. Avoid raw types in new code.
+## 5. Wildcard Generic Types
 
-
-**Wildcard Generic Types**
-
-Generic types are **invariant**: if `Sub` is a subtype of `Super`, `Box<Sub>` is still **not** a subtype of `Box<Super>`. For example, `Integer` is a subtype of `Number`, but `List<Integer>` is not a subtype of `List<Number>`. So a method that takes `List<Number>` will not accept a `List<Integer>`.
+Generic types are **invariant**: `Integer` is a subtype of `Number`, but `List<Integer>` is **not** a subtype of `List<Number>`.
 
 ```java
 static double sum(List<Number> list) { ... }
-
-List<Integer> ints = List.of(1, 2, 3);
-sum(ints);                                     // compile error: List<Integer> is not a List<Number>
+sum(List.of(1, 2, 3));                           // compile error: List<Integer> is not a List<Number>
 ```
 
-Java does this for type safety. If `List<Integer>` could be used as a `List<Number>`, you could add a `Double` to it through the `List<Number>` reference, and the list of Integers would then hold a Double.
+This is for safety: if it were allowed, you could add a `Double` to a list of Integers through the `List<Number>` reference.
 
-A wildcard (`?`) relaxes invariance by letting a variable or parameter accept a **range** of generic types instead of exactly one. There are three forms:
+A **wildcard** (`?`) lets a parameter accept a range of generic types.
 
-| Form | Name | Accepts | Read elements as | Can add |
-|---|---|---|---|---|
-| `?` | Unbounded wildcard | Any type (same as `? extends Object`) | `Object` | Nothing (except `null`) |
-| `? extends T` | Upper-bounded wildcard | `T` or any **subtype** of `T` | `T` | Nothing (except `null`) |
-| `? super T` | Lower-bounded wildcard | `T` or any **supertype** of `T` | `Object` | `T` (and its subtypes) |
+| Form | Accepts | Read as | Can add |
+|---|---|---|---|
+| `?` (unbounded) | any type | `Object` | nothing (only `null`) |
+| `? extends T` (upper bound) | `T` or a subtype | `T` | nothing (only `null`) |
+| `? super T` (lower bound) | `T` or a supertype | `Object` | `T` and its subtypes |
 
-These rules apply to **any** generic type. "Read" means any method that returns the element type (`get()`, `pop()`, `peek()`). "Add" means any method that takes the element type as input (`add(E)`, `push(E)`, `set(int, E)`). For each call, the compiler asks: "is this guaranteed to be safe, whatever the real type turns out to be?"
+"Read" means a method that returns the element (`get`, `pop`, `peek`). "Add" means a method that takes one (`add`, `push`, `set`). The compiler only allows a call that is safe whatever the real type turns out to be.
 
-**1. Unbounded wildcard: `<?>`**
-- `?` means "some specific type, but unknown". `List<?>` accepts `List<Integer>`, `List<String>`, or a list of any other type.
-- **Read:** every element is at least an `Object`, so reading as `Object` is always safe.
-- **Add:** not allowed (except `null`). The compiler doesn't know the real type, so no value is guaranteed to fit.
-- Use it when the code doesn't depend on the element type: it only uses `Object` methods (`toString()`, `equals()`) or type-independent operations (`size()`, `isEmpty()`, `clear()`).
+**`<?>`: any type.** Use it when the code doesn't depend on the element type (only `Object` methods, `size()`, `isEmpty()`, `clear()`).
 
 ```java
 static void printAll(List<?> list) {
-    for (Object item : list) {                 // elements come out as Object
-        System.out.print(item + " ");
-    }
-    // list.add("x");                          // compile error: the real type is unknown
+    for (Object item : list) System.out.print(item + " ");
+    // list.add("x");                            // compile error: real type unknown
 }
-
-printAll(List.of(1, 2, 3));                    // OK
-printAll(List.of("a", "b"));                   // OK
 ```
 
-**2. Upper-bounded wildcard: `<? extends T>`**
-- `List<? extends Number>` accepts `List<Number>`, `List<Integer>`, `List<Double>`, and so on.
-- **Read:** every element is at least a `T`, so you can read elements as `T` and call `T`'s methods.
-- **Add:** not allowed (except `null`). The real list might be a `List<Double>`, so adding an `Integer` would be unsafe, and the compiler can't tell which subtype it is.
-- Use it when the structure is a **producer**: you only read `T` values from it.
+**`<? extends T>`: a producer.** You read `T` values out of it. You cannot add, because it might be a `List<Double>` when you add an `Integer`.
 
 ```java
 static double sum(List<? extends Number> list) {
     double total = 0;
-    for (Number n : list) {                    // each element is at least a Number
-        total += n.doubleValue();
-    }
-    // list.add(5);                            // compile error: it might be a List<Double>
+    for (Number n : list) total += n.doubleValue();
     return total;
 }
-
-sum(List.of(1, 2, 3));                         // OK: Integer extends Number
-sum(List.of(1.5, 2.5));                        // OK: Double extends Number
+sum(List.of(1, 2, 3));                           // OK
+sum(List.of(1.5, 2.5));                          // OK
 ```
 
-**3. Lower-bounded wildcard: `<? super T>`**
-- `List<? super Integer>` accepts `List<Integer>`, `List<Number>`, and `List<Object>`.
-- **Add:** you can add `T` (and its subtypes). Whatever the real type is, it is `T` or a supertype of `T`, so a `T` always fits.
-- **Read:** elements come out only as `Object`, because the list could be a `List<Object>` holding anything.
-- Use it when the structure is a **consumer**: you only write `T` values into it.
+**`<? super T>`: a consumer.** You write `T` values into it. Reading only gives `Object`, because it might be a `List<Object>`.
 
 ```java
 static void addNumbers(List<? super Integer> list) {
-    for (int i = 1; i <= 3; i++) {
-        list.add(i);                           // an Integer fits in a list of Integer, Number or Object
-    }
-    Object first = list.get(0);                // reading gives only Object
+    for (int i = 1; i <= 3; i++) list.add(i);
 }
-
-addNumbers(new ArrayList<Integer>());          // OK
-addNumbers(new ArrayList<Number>());           // OK
-addNumbers(new ArrayList<Object>());           // OK
-// addNumbers(new ArrayList<Double>());        // compile error: Double is not a supertype of Integer
+addNumbers(new ArrayList<Integer>());            // OK
+addNumbers(new ArrayList<Number>());             // OK
+addNumbers(new ArrayList<Object>());             // OK
+// addNumbers(new ArrayList<Double>());          // compile error
 ```
 
 **Choosing one: PECS (Producer `extends`, Consumer `super`)**
-- If the parameter **produces** values you read, use `? extends T`.
-- If the parameter **consumes** values you write into it, use `? super T`.
-- If the code doesn't depend on the element type at all, use `?`.
-- If you both read `T` and write `T`, use no wildcard, just `T`.
-
-A method often uses both. The JDK's `Collections.copy` reads from `src` (producer) and writes into `dest` (consumer):
+- You only read from it: `? extends T`.
+- You only write into it: `? super T`.
+- The type doesn't matter: `?`.
+- You read and write: plain `T`, no wildcard.
 
 ```java
+// JDK: reads from src, writes into dest
 public static <T> void copy(List<? super T> dest, List<? extends T> src)
 ```
 
 This lets you copy a `List<Integer>` into a `List<Number>` or a `List<Object>`.
 
-See `AnyWildCardDemo.java` (`?`) and `SuperWildCardDemo.java` (`? super T`) for the same ideas applied to `GenericStack`.
+## 6. Erasure and Restrictions on Generics
+
+**Type erasure:** generic type information is used only by the compiler. After checking the code, the compiler removes it and inserts the casts that are needed. At runtime the type arguments no longer exist.
+
+```java
+// What you write
+ArrayList<String> list = new ArrayList<>();
+list.add("Oklahoma");
+String state = list.get(0);
+
+// What runs (after erasure)
+ArrayList list = new ArrayList();
+list.add("Oklahoma");
+String state = (String) list.get(0);
+```
+
+- An unbounded type parameter is replaced by `Object`. A bounded one is replaced by its bound: `<E extends GeometricClass>` becomes `GeometricClass`.
+- All instances of a generic class share **one runtime class**. `new ArrayList<String>()` and `new ArrayList<Integer>()` are both just `ArrayList`:
+
+```java
+ArrayList<String> a = new ArrayList<>();
+ArrayList<Integer> b = new ArrayList<>();
+System.out.println(a.getClass() == b.getClass());   // true
+```
+
+Erasure is what lets generic code run on the same JVM as old, non-generic code. It also causes the following restrictions, because the type is not known at runtime.
+
+**Restrictions**
+
+| Not allowed | Why | Instead |
+|---|---|---|
+| `new E()` | The type of `E` is unknown at runtime | Pass in an object or a factory |
+| `new E[10]` | Same reason | `(E[]) new Object[10]` (unchecked warning) or use an `ArrayList<E>` |
+| `new ArrayList<String>[10]` | Arrays of parameterized types are unsafe | `List<List<String>>` |
+| Using `E` in a static field, static method or static initializer | All instances share static members, whatever their type argument | Make the static method generic: `static <T> ...` |
+| `obj instanceof List<String>` | `String` is erased at runtime | `obj instanceof List<?>` |
+| `class MyException<T> extends Exception` | The JVM must check the exact type in `catch`, which erasure makes impossible | A non-generic exception class |
+| `ArrayList<int>` | Type arguments must be reference types | `ArrayList<Integer>` |

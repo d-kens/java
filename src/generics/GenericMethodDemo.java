@@ -2,7 +2,6 @@ package generics;
 
 import abstract_classes_and_interfaces.GeometricClass;
 import inheritance_polymorphism.Circle;
-import inheritance_polymorphism.GeometricObject;
 import inheritance_polymorphism.Rectangle;
 
 public class GenericMethodDemo {
